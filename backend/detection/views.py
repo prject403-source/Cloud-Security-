@@ -1,276 +1,327 @@
-"""
-Detection App Views – All API endpoints
-"""
+"""Detection app views."""
+
 import io
 import logging
 from datetime import datetime
 
 import pandas as pd
-from django.contrib.auth import authenticate
-from django.shortcuts import render
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.shortcuts import redirect, render
 from django.utils import timezone
-from rest_framework import status
-from rest_framework.authtoken.models import Token
+from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .models import MigrationLog, BlockchainRecord
-from .serializers import MigrationLogSerializer, BlockchainRecordSerializer
-from .utils import (
-    predict_anomalies,
-    generate_sha256,
-    store_hash_on_blockchain,
-    get_hashes_from_blockchain,
-    is_blockchain_connected,
-)
+from .bootstrap import ensure_user_bootstrap
+from .blockchain_service import add_block, ensure_genesis_block, verify_chain_integrity
+from .models import BlockchainLog, MigrationLog
+from .serializers import BlockchainLogSerializer, MigrationLogSerializer
+from .utils import blockchain_integrity_status, generate_sha256, is_blockchain_connected, predict_anomalies
 
 logger = logging.getLogger(__name__)
+User = get_user_model()
 
 
 # =============================================
-# PAGE VIEWS — serve HTML templates
+# PAGE VIEWS
 # =============================================
 
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
 def dashboard_page(request):
-    return render(request, 'index.html')
+    return render(request, "index.html")
 
+
+@ensure_csrf_cookie
 def login_page(request):
-    return render(request, 'login.html')
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    return render(request, "login.html")
 
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
 def upload_page(request):
-    return render(request, 'upload.html')
+    return render(request, "upload.html")
 
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
 def results_page(request):
-    return render(request, 'results.html')
+    return render(request, "results.html")
 
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
 def blockchain_page(request):
-    return render(request, 'blockchain.html')
+    return render(request, "blockchain.html")
 
+
+@login_required(login_url="/login/")
+@ensure_csrf_cookie
 def settings_page(request):
-    return render(request, 'settings.html')
+    return render(request, "settings.html")
 
 
 # =============================================
-# AUTH
+# AUTH API
 # =============================================
 
-@api_view(['POST'])
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def session_status(request):
+    if request.user.is_authenticated:
+        ensure_user_bootstrap(request.user)
+        response = Response(
+            {
+                "authenticated": True,
+                "username": request.user.username,
+                "email": request.user.email,
+            }
+        )
+        response["Cache-Control"] = "no-store"
+        return response
+    response = Response({"authenticated": False})
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def register_view(request):
+    username = (request.data.get("username") or "").strip()
+    email = (request.data.get("email") or "").strip().lower()
+    password = request.data.get("password") or ""
+
+    if not username or not email or not password:
+        return Response({"error": "Username, email, and password are required."}, status=400)
+
+    if User.objects.filter(username=username).exists():
+        return Response({"error": "Username is already taken."}, status=400)
+
+    if User.objects.filter(email__iexact=email).exists():
+        return Response({"error": "Email is already registered."}, status=400)
+
+    user = User(username=username, email=email)
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        return Response({"error": " ".join(exc.messages)}, status=400)
+
+    user.set_password(password)
+    user.save()
+
+    login(request, user)
+    ensure_user_bootstrap(user)
+    return Response(
+        {
+            "message": "Registration successful.",
+            "username": user.username,
+            "email": user.email,
+        },
+        status=201,
+    )
+
+
+@api_view(["POST"])
 @permission_classes([AllowAny])
 def login_view(request):
-    """POST /api/auth/login/ — Returns DRF token."""
-    username = request.data.get('username', '').strip()
-    password = request.data.get('password', '').strip()
+    username = (request.data.get("username") or "").strip()
+    password = request.data.get("password") or ""
 
     if not username or not password:
-        return Response({'error': 'Username and password required.'}, status=400)
+        return Response({"error": "Username and password are required."}, status=400)
 
-    user = authenticate(username=username, password=password)
+    user = authenticate(request, username=username, password=password)
     if user is None:
-        return Response({'error': 'Invalid credentials.'}, status=401)
+        return Response({"error": "Invalid credentials."}, status=401)
 
-    token, _ = Token.objects.get_or_create(user=user)
-    return Response({
-        'token': token.key,
-        'username': user.username,
-        'message': f'Welcome, {user.username}!'
-    })
+    login(request, user)
+    ensure_user_bootstrap(user)
+    return Response(
+        {
+            "message": "Login successful.",
+            "username": user.username,
+            "email": user.email,
+        }
+    )
+
+
+@api_view(["POST"])
+def logout_view(request):
+    logout(request)
+    return Response({"message": "Logged out successfully."})
 
 
 # =============================================
-# UPLOAD
+# UPLOAD API
 # =============================================
 
-@api_view(['POST'])
+
+@api_view(["POST"])
 def upload_logs(request):
-    """
-    POST /api/upload/
-    Accepts a CSV file and bulk-creates MigrationLog records.
-    """
-    file_obj = request.FILES.get('file')
+    file_obj = request.FILES.get("file")
     if file_obj is None:
-        return Response({'error': 'No file provided. Send a CSV with key "file".'}, status=400)
+        return Response({"error": "No file provided. Send a CSV with key 'file'."}, status=400)
 
-    if not file_obj.name.endswith('.csv'):
-        return Response({'error': 'Only CSV files are accepted.'}, status=400)
+    if not file_obj.name.endswith(".csv"):
+        return Response({"error": "Only CSV files are accepted."}, status=400)
 
     try:
         content = file_obj.read()
         df = pd.read_csv(io.BytesIO(content))
-    except Exception as e:
-        return Response({'error': f'Could not parse CSV: {e}'}, status=400)
+    except Exception as exc:
+        return Response({"error": f"Could not parse CSV: {exc}"}, status=400)
 
-    # Normalise column names
-    df.columns = [c.strip().lower() for c in df.columns]
+    df.columns = [col.strip().lower() for col in df.columns]
 
-    required = ['user_id', 'file_size', 'location', 'timestamp', 'action']
-    missing = [c for c in required if c not in df.columns]
+    required = ["user_id", "file_size", "location", "timestamp", "action"]
+    missing = [col for col in required if col not in df.columns]
     if missing:
-        return Response({
-            'error': f'Missing columns: {missing}',
-            'hint': 'CSV must have: user_id, file_size, location, timestamp, action'
-        }, status=400)
+        return Response(
+            {
+                "error": f"Missing columns: {missing}",
+                "hint": "CSV must have: user_id, file_size, location, timestamp, action",
+            },
+            status=400,
+        )
 
     logs = []
-    errors = 0
-    
-    # Simple Deduplication: store existing composite keys
-    # Filter out None values since hash_value can be blank before detection
+    malformed_rows = 0
+
     existing_hashes = set(
-        h for h in MigrationLog.objects.values_list('hash_value', flat=True)
-        if h is not None and h != ''
+        hash_value
+        for hash_value in MigrationLog.objects.filter(user=request.user).values_list("hash_value", flat=True)
+        if hash_value
     )
-    
+
     for _, row in df.iterrows():
         try:
-            ts = row['timestamp']
+            ts = row["timestamp"]
             if not isinstance(ts, datetime):
                 ts = pd.to_datetime(ts, utc=True)
             if ts.tzinfo is None:
                 ts = timezone.make_aware(ts)
 
-            # Creating an instance just to hash it without saving yet
             log = MigrationLog(
-                user_id=str(row['user_id']),
-                file_size=int(row['file_size']),
-                location=str(row['location']),
+                user=request.user,
+                actor_id=str(row["user_id"]),
+                file_size=int(row["file_size"]),
+                location=str(row["location"]),
                 timestamp=ts,
-                action=str(row['action']),
+                action=str(row["action"]),
             )
-            
-            # Compute hash for dedup AND persist it on the record
             content_hash = generate_sha256(log)
             if content_hash in existing_hashes:
-                continue  # Skip duplicates
-            
-            log.hash_value = content_hash  # Store hash so future dedup works
+                continue
+
+            log.hash_value = content_hash
             logs.append(log)
-            existing_hashes.add(content_hash)  # prevent intra-csv duplicates
-        except Exception as e:
-            logger.warning(f"Skipping malformed row: {e}")
-            errors += 1
+            existing_hashes.add(content_hash)
+        except Exception as exc:
+            logger.warning("Skipping malformed row: %s", exc)
+            malformed_rows += 1
 
     if logs:
         MigrationLog.objects.bulk_create(logs)
-        
-    return Response({
-        'message': f'Successfully imported {len(logs)} logs.',
-        'count': len(logs),
-        'skipped': errors,
-    }, status=200)
 
-
-# =============================================
-# DETECT
-# =============================================
-
-@api_view(['GET'])
-def detect_anomalies(request):
-    """
-    GET /api/detect/
-    Run trained Isolation Forest + rule-based hybrid on all logs.
-    Generates SHA-256 hashes for suspicious logs and stores them on blockchain.
-
-    PERFORMANCE:
-      - Single DB query to fetch all logs
-      - Dict lookup instead of per-row DB query (O(1) vs N+1)
-      - bulk_update for batch saving
-    """
-    logs_qs = MigrationLog.objects.all()
-    if not logs_qs.exists():
-        return Response({'error': 'No logs found. Upload a CSV first.'}, status=404)
-
-    # Build DataFrame from all logs
-    rows = list(logs_qs.values('id', 'user_id', 'file_size', 'location', 'timestamp', 'action'))
-    df = pd.DataFrame(rows)
-
-    # Run AI detection (hybrid: trained model + rule-based boost)
-    df = predict_anomalies(df)
-
-    # Build a dict of log objects for O(1) lookup (avoids N+1 queries)
-    logs_by_id = {log.id: log for log in logs_qs}
-
-    # Existing blockchain records (one query instead of N)
-    existing_bc_log_ids = set(
-        BlockchainRecord.objects.values_list('log_id', flat=True)
+    return Response(
+        {
+            "message": f"Successfully imported {len(logs)} logs.",
+            "count": len(logs),
+            "skipped": malformed_rows,
+        }
     )
 
-    normal_count = 0
+
+# =============================================
+# DETECT API
+# =============================================
+
+
+@api_view(["GET"])
+def detect_anomalies(request):
+    logs_qs = MigrationLog.objects.filter(user=request.user)
+    if not logs_qs.exists():
+        return Response({"error": "No logs found for this account. Upload a CSV first."}, status=404)
+
+    ensure_genesis_block()
+
+    rows = list(logs_qs.values("id", "actor_id", "file_size", "location", "timestamp", "action"))
+    df = pd.DataFrame(rows)
+    df = df.rename(columns={"actor_id": "user_id"})
+    df = predict_anomalies(df)
+
+    logs_by_id = {log.id: log for log in logs_qs}
+
     suspicious_count = 0
-    new_blockchain = 0
+    normal_count = 0
+    new_blocks = 0
     logs_to_update = []
-    bc_records_to_create = []
 
     for _, row in df.iterrows():
-        log = logs_by_id[row['id']]
-        log.anomaly = bool(row['anomaly'])
-        log.anomaly_score = float(row['anomaly_score'])
+        log = logs_by_id[row["id"]]
+        log.anomaly = bool(row["anomaly"])
+        log.anomaly_score = float(row["anomaly_score"])
+
+        hash_value = generate_sha256(log)
+        log.hash_value = hash_value
+
+        _, created = add_block(hash_value)
+        if created:
+            new_blocks += 1
 
         if log.anomaly:
             suspicious_count += 1
-            # Generate SHA-256 hash
-            h = generate_sha256(log)
-            log.hash_value = h
-
-            # Queue blockchain record if not already exists
-            if log.id not in existing_bc_log_ids:
-                bc_result = store_hash_on_blockchain(h)
-                block_index = BlockchainRecord.objects.count() + len(bc_records_to_create)
-                bc_records_to_create.append(BlockchainRecord(
-                    log=log,
-                    hash_value=h,
-                    block_index=block_index,
-                    transaction_hash=bc_result.get('tx_hash'),
-                    on_chain=bc_result.get('on_chain', False),
-                ))
-                new_blockchain += 1
         else:
             normal_count += 1
 
         logs_to_update.append(log)
 
-    # Batch update all logs at once (instead of N individual saves)
     MigrationLog.objects.bulk_update(
         logs_to_update,
-        fields=['anomaly', 'anomaly_score', 'hash_value'],
+        fields=["anomaly", "anomaly_score", "hash_value"],
         batch_size=500,
     )
 
-    # Batch create blockchain records
-    if bc_records_to_create:
-        BlockchainRecord.objects.bulk_create(bc_records_to_create, batch_size=500)
-
-    return Response({
-        'message': 'Detection complete.',
-        'total': len(df),
-        'suspicious_count': suspicious_count,
-        'normal_count': normal_count,
-        'new_blockchain_records': new_blockchain,
-        'blockchain_connected': is_blockchain_connected(),
-    })
+    return Response(
+        {
+            "message": "Detection complete.",
+            "total": len(df),
+            "suspicious_count": suspicious_count,
+            "normal_count": normal_count,
+            "new_blocks": new_blocks,
+            "blockchain_connected": is_blockchain_connected(),
+            "chain_integrity": verify_chain_integrity(),
+        }
+    )
 
 
 # =============================================
-# RESULTS
+# RESULTS API
 # =============================================
 
-@api_view(['GET'])
+
+@api_view(["GET"])
 def get_results(request):
-    """
-    GET /api/results/
-    Optional query params: anomaly=1|0, limit=N, offset=N
-    """
-    qs = MigrationLog.objects.all()
+    ensure_user_bootstrap(request.user)
+    qs = MigrationLog.objects.filter(user=request.user)
 
-    anomaly_param = request.GET.get('anomaly')
+    anomaly_param = request.GET.get("anomaly")
     if anomaly_param is not None:
-        qs = qs.filter(anomaly=anomaly_param == '1')
-        
+        qs = qs.filter(anomaly=anomaly_param == "1")
+
     total_count = qs.count()
 
-    offset = request.GET.get('offset', 0)
-    limit = request.GET.get('limit')
-    
+    offset = request.GET.get("offset", 0)
+    limit = request.GET.get("limit")
+
     try:
         offset = int(offset)
     except ValueError:
@@ -279,106 +330,120 @@ def get_results(request):
     if limit:
         try:
             limit = int(limit)
-            qs = qs[offset:offset+limit]
+            qs = qs[offset : offset + limit]
         except ValueError:
             qs = qs[offset:]
     else:
-        qs = qs[offset:offset+1000] # Default limit to prevent loading millions
+        qs = qs[offset : offset + 1000]
 
     serializer = MigrationLogSerializer(qs, many=True)
-    return Response({
-        'logs': serializer.data, 
-        'count': len(serializer.data),
-        'total': total_count
-    })
+    return Response({"logs": serializer.data, "count": len(serializer.data), "total": total_count})
 
 
 # =============================================
-# BLOCKCHAIN
+# BLOCKCHAIN API
 # =============================================
 
-@api_view(['GET'])
+
+def _user_chain_view(user):
+    ensure_genesis_block()
+    hashes = set(MigrationLog.objects.filter(user=user).values_list("hash_value", flat=True))
+    blocks = BlockchainLog.objects.filter(hash_value__in=hashes).order_by("block_number")
+    genesis = BlockchainLog.objects.filter(block_number=0)
+    return (genesis | blocks).order_by("block_number")
+
+
+@api_view(["GET"])
 def get_blockchain_logs(request):
-    """
-    GET /api/blockchain/
-    Returns hashes from DB (with on-chain flag) plus Ganache hashes if available.
-    """
-    connected = is_blockchain_connected()
-    contract_address = ''
-    network = 'Local DB'
+    ensure_user_bootstrap(request.user)
+    blocks = _user_chain_view(request.user)
+    serializer = BlockchainLogSerializer(blocks, many=True)
 
-    on_chain_hashes = []
-    if connected:
-        on_chain_hashes = get_hashes_from_blockchain()
-        network = 'Ganache (Local)'
-        from django.conf import settings
-        contract_address = getattr(settings, 'CONTRACT_ADDRESS', '')
+    frontend_blocks = [
+        {
+            "hash": block["hash_value"],
+            "previous_hash": block["previous_hash"],
+            "index": block["block_number"],
+            "timestamp": block["timestamp"],
+            "transaction_id": block["transaction_id"],
+        }
+        for block in serializer.data
+    ]
 
-    # DB records (fallback / merged)
-    db_records = BlockchainRecord.objects.all()
-    serializer = BlockchainRecordSerializer(db_records, many=True)
-    db_hashes = serializer.data
+    return Response(
+        {
+            "hashes": frontend_blocks,
+            "count": len(frontend_blocks),
+            "blockchain_connected": True,
+            "contract_address": "SIMULATED-CHAIN-NODE",
+            "network": "Simulated Blockchain",
+            "integrity_ok": blockchain_integrity_status(),
+        }
+    )
 
-    # Merge: prefer DB records (have metadata), supplement with on-chain only hashes
-    result_hashes = db_hashes
 
-    # Add any on-chain hashes not in DB
-    db_hash_set = {r['hash_value'] for r in db_hashes}
-    for i, h in enumerate(on_chain_hashes):
-        if h not in db_hash_set:
-            result_hashes.append({
-                'hash_value': h,
-                'block_index': i,
-                'transaction_hash': None,
-                'stored_at': None,
-                'on_chain': True,
-                'user_id': None,
-                'action': None,
-            })
+@api_view(["POST"])
+def blockchain_verify(request):
+    hash_value = (request.data.get("hash") or "").strip()
+    if not hash_value:
+        return Response({"error": "hash is required."}, status=400)
 
-    # Rename for frontend compatibility
-    frontend_hashes = []
-    for r in result_hashes:
-        frontend_hashes.append({
-            'hash': r['hash_value'],
-            'index': r.get('block_index', 0),
-            'timestamp': r.get('stored_at'),
-            'user_id': r.get('user_id'),
-            'action': r.get('action'),
-            'on_chain': r.get('on_chain', False),
-            'tx_hash': r.get('transaction_hash'),
-        })
+    allowed_hashes = set(MigrationLog.objects.filter(user=request.user).values_list("hash_value", flat=True))
+    block = BlockchainLog.objects.filter(hash_value=hash_value).first()
 
-    return Response({
-        'hashes': frontend_hashes,
-        'count': len(frontend_hashes),
-        'blockchain_connected': connected,
-        'contract_address': contract_address,
-        'network': network,
-    })
+    if block is None or (hash_value not in allowed_hashes and block.block_number != 0):
+        return Response({"exists": False, "block_number": None, "transaction_id": None})
+
+    return Response(
+        {
+            "exists": True,
+            "block_number": block.block_number,
+            "transaction_id": block.transaction_id,
+        }
+    )
+
+
+@api_view(["GET"])
+def blockchain_status(request):
+    ensure_user_bootstrap(request.user)
+    ensure_genesis_block()
+    user_blocks = _user_chain_view(request.user).count()
+    return Response(
+        {
+            "status": "connected",
+            "network": "Simulated Blockchain",
+            "blocks": user_blocks,
+            "integrity_ok": verify_chain_integrity(),
+        }
+    )
 
 
 # =============================================
-# STATS
+# STATS API
 # =============================================
 
-@api_view(['GET'])
+
+@api_view(["GET"])
 def get_stats(request):
-    """GET /api/stats/ — Dashboard summary numbers."""
-    total = MigrationLog.objects.count()
-    suspicious = MigrationLog.objects.filter(anomaly=True).count()
+    ensure_user_bootstrap(request.user)
+    total = MigrationLog.objects.filter(user=request.user).count()
+    suspicious = MigrationLog.objects.filter(user=request.user, anomaly=True).count()
     normal = total - suspicious
-    bc_count = BlockchainRecord.objects.count()
 
-    # Get last activity timestamp
-    last_log = MigrationLog.objects.order_by('-timestamp').first()
+    user_hashes = MigrationLog.objects.filter(user=request.user).values_list("hash_value", flat=True)
+    bc_count = BlockchainLog.objects.filter(hash_value__in=user_hashes).count()
+
+    last_log = MigrationLog.objects.filter(user=request.user).order_by("-timestamp").first()
     last_activity = last_log.timestamp.isoformat() if last_log else None
 
-    return Response({
-        'total': total,
-        'suspicious': suspicious,
-        'normal': normal,
-        'blockchain_count': bc_count,
-        'last_activity': last_activity,
-        'blockchain_connected': is_blockchain_connected(),
-    })
+    return Response(
+        {
+            "total": total,
+            "suspicious": suspicious,
+            "normal": normal,
+            "blockchain_count": bc_count,
+            "last_activity": last_activity,
+            "blockchain_connected": True,
+            "chain_integrity": verify_chain_integrity(),
+        }
+    )

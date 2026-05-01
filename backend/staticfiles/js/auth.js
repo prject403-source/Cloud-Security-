@@ -1,12 +1,10 @@
 // =============================================
-// Auth JS — Handles login/logout, user session, sidebar render, mobile menu
-// Used across ALL pages (Django-served)
+// Auth JS - login/register/logout, sidebar, session UX
 // =============================================
 
 (function () {
   'use strict';
 
-  // ── Apply Theme & Animations ──
   function initTheme() {
     if (localStorage.getItem('theme') === 'dark') {
       document.documentElement.classList.add('dark-mode');
@@ -16,7 +14,6 @@
     }
   }
 
-  // ── Detect current page from Django URLs ──
   function currentPageId() {
     const path = window.location.pathname;
     if (path === '/' || path === '') return 'dashboard';
@@ -28,7 +25,6 @@
     return 'dashboard';
   }
 
-  // ── Render sidebar with icons ──
   function initSidebar() {
     const sidebar = document.getElementById('sidebar');
     if (sidebar && typeof renderSidebar === 'function') {
@@ -36,28 +32,14 @@
     }
   }
 
-  // ── Set user info ──
   function initUserInfo() {
-    const name = localStorage.getItem('username') || 'Admin';
+    const name = localStorage.getItem('username') || 'User';
     const nameEl = document.getElementById('user-name');
     const avatarEl = document.getElementById('user-avatar');
     if (nameEl) nameEl.textContent = name;
     if (avatarEl) avatarEl.textContent = name[0].toUpperCase();
   }
 
-  // ── Logout ──
-  function logout() {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('username');
-    window.location.href = '/login/';
-  }
-
-  function bindLogout() {
-    const btn = document.getElementById('nav-logout');
-    if (btn) btn.addEventListener('click', (e) => { e.preventDefault(); logout(); });
-  }
-
-  // ── Mobile sidebar ──
   function initMobileMenu() {
     const toggle = document.getElementById('menu-toggle');
     const sidebar = document.getElementById('sidebar');
@@ -77,53 +59,178 @@
     }
   }
 
-  // ── Login page ──
-  function initLoginPage() {
-    if (currentPageId() !== 'login') return;
-    if (localStorage.getItem('auth_token')) { window.location.href = '/'; return; }
-
-    const loginBtn = document.getElementById('login-btn');
-    const emailInput = document.getElementById('email-input');
-    const passwordInput = document.getElementById('password-input');
-    const errEl = document.getElementById('login-error');
-    if (!loginBtn) return;
-
-    async function doLogin() {
-      const email = emailInput ? emailInput.value.trim() : '';
-      const password = passwordInput ? passwordInput.value : '';
-      if (!email || !password) {
-        if (errEl) { errEl.textContent = 'Please enter username and password.'; errEl.style.display = 'block'; }
-        return;
-      }
-      loginBtn.disabled = true;
-      loginBtn.innerHTML = '<div class="spinner"></div> Signing in...';
-      if (errEl) errEl.style.display = 'none';
-
-      try {
-        const result = await API.login(email, password);
-        localStorage.setItem('auth_token', result.token);
-        localStorage.setItem('username', result.username || email.split('@')[0]);
-        Toast.success('Welcome back, ' + (result.username || email) + '!');
-        setTimeout(() => window.location.href = '/', 600);
-      } catch (err) {
-        // Demo fallback
-        if (email === 'admin' && password === 'admin123') {
-          localStorage.setItem('auth_token', 'demo_token_' + Date.now());
-          localStorage.setItem('username', 'Admin');
-          Toast.success('Welcome back, Admin!');
-          setTimeout(() => window.location.href = '/', 600);
-        } else {
-          if (errEl) { errEl.textContent = err.message || 'Login failed.'; errEl.style.display = 'block'; }
-          loginBtn.innerHTML = 'Sign In'; loginBtn.disabled = false;
-        }
-      }
-    }
-
-    loginBtn.addEventListener('click', doLogin);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+  function setAuthError(message) {
+    const errEl = document.getElementById('auth-error');
+    if (!errEl) return;
+    errEl.textContent = message;
+    errEl.style.display = message ? 'block' : 'none';
   }
 
-  // ── Init ──
+  function getNextPath() {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next') || '/';
+    if (!next.startsWith('/') || next.startsWith('//')) return '/';
+    return next;
+  }
+
+  async function loginUser() {
+    const btn = document.getElementById('login-btn');
+    const username = (document.getElementById('login-username')?.value || '').trim();
+    const password = document.getElementById('login-password')?.value || '';
+
+    if (!username || !password) {
+      setAuthError('Username and password are required.');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Signing in...';
+    }
+    setAuthError('');
+
+    try {
+      const result = await API.login(username, password);
+      localStorage.setItem('username', result.username || username);
+      if (result.email) localStorage.setItem('user_email', result.email);
+      window.location.href = getNextPath();
+    } catch (err) {
+      setAuthError(err.message || 'Login failed.');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Login';
+      }
+    }
+  }
+
+  async function registerUser() {
+    const btn = document.getElementById('register-btn');
+    const username = (document.getElementById('register-username')?.value || '').trim();
+    const email = (document.getElementById('register-email')?.value || '').trim();
+    const password = document.getElementById('register-password')?.value || '';
+
+    if (!username || !email || !password) {
+      setAuthError('Username, email, and password are required.');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Creating account...';
+    }
+    setAuthError('');
+
+    try {
+      const result = await API.register(username, email, password);
+      localStorage.setItem('username', result.username || username);
+      localStorage.setItem('user_email', result.email || email);
+      window.location.href = getNextPath();
+    } catch (err) {
+      setAuthError(err.message || 'Registration failed.');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Register';
+      }
+    }
+  }
+
+  async function logoutUser() {
+    try {
+      await API.logout();
+    } catch (err) {
+      // Proceed with local cleanup even if server already expired session.
+    }
+
+    localStorage.removeItem('username');
+    localStorage.removeItem('user_email');
+    window.location.href = '/login/';
+  }
+
+  function bindLogout() {
+    const navBtn = document.getElementById('nav-logout');
+    if (navBtn) {
+      navBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        await logoutUser();
+      });
+    }
+
+    const settingsBtn = document.getElementById('btn-logout-settings');
+    if (settingsBtn) {
+      settingsBtn.addEventListener('click', async () => {
+        await logoutUser();
+      });
+    }
+  }
+
+  function toggleAuthForms(showRegister) {
+    const loginWrap = document.getElementById('login-form-wrap');
+    const registerWrap = document.getElementById('register-form-wrap');
+    if (!loginWrap || !registerWrap) return;
+    loginWrap.style.display = showRegister ? 'none' : 'block';
+    registerWrap.style.display = showRegister ? 'block' : 'none';
+    setAuthError('');
+  }
+
+  function initLoginPage() {
+    if (currentPageId() !== 'login') return;
+
+    const loginBtn = document.getElementById('login-btn');
+    const registerBtn = document.getElementById('register-btn');
+    const showRegister = document.getElementById('show-register');
+    const showLogin = document.getElementById('show-login');
+
+    if (loginBtn) loginBtn.addEventListener('click', loginUser);
+    if (registerBtn) registerBtn.addEventListener('click', registerUser);
+    if (showRegister) {
+      showRegister.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleAuthForms(true);
+      });
+    }
+    if (showLogin) {
+      showLogin.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleAuthForms(false);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      if (document.getElementById('register-form-wrap')?.style.display === 'block') {
+        registerUser();
+      } else {
+        loginUser();
+      }
+    });
+
+    API.getSession()
+      .then((session) => {
+        if (session && session.authenticated === true) {
+          window.location.href = getNextPath();
+        }
+      })
+      .catch(() => {
+        // No-op on login page.
+      });
+  }
+
+  function syncSessionProfile() {
+    if (currentPageId() === 'login') return;
+
+    API.getSession()
+      .then((session) => {
+        if (session.authenticated) {
+          localStorage.setItem('username', session.username || 'User');
+          if (session.email) localStorage.setItem('user_email', session.email);
+          initUserInfo();
+        }
+      })
+      .catch(() => {
+        // Redirect handled by apiFetch on 401/403.
+      });
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initSidebar();
@@ -131,7 +238,10 @@
     bindLogout();
     initMobileMenu();
     initLoginPage();
+    syncSessionProfile();
   });
 
-  window.logout = logout;
+  window.registerUser = registerUser;
+  window.loginUser = loginUser;
+  window.logoutUser = logoutUser;
 })();

@@ -92,15 +92,7 @@
       });
     }
 
-    // Logout
-    const logoutBtn = el('btn-logout-settings');
-    if (logoutBtn) {
-      logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('username');
-        window.location.href = 'login.html';
-      });
-    }
+    // Logout handled centrally in auth.js (logoutUser)
   }
 
   window.addEventListener('DOMContentLoaded', () => { initIcons(); initSettings(); });

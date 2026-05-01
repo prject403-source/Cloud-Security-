@@ -27,7 +27,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'rest_framework.authtoken',
     'corsheaders',
     'detection',
 ]
@@ -97,6 +96,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/login/'
 
 # ---- CORS ----
 CORS_ALLOW_ALL_ORIGINS = True
@@ -105,7 +107,6 @@ CORS_ALLOW_CREDENTIALS = True
 # ---- REST Framework ----
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
@@ -118,9 +119,14 @@ REST_FRAMEWORK = {
     ],
 }
 
-# ---- Blockchain Config ----
-GANACHE_URL = env('GANACHE_URL', default='http://127.0.0.1:7545')
-CONTRACT_ADDRESS = env('CONTRACT_ADDRESS', default='')
+# ---- Session / CSRF Security ----
+CSRF_COOKIE_HTTPONLY = False
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_SAMESITE = 'Lax'
+if not DEBUG:
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SECURE = True
 
 # ---- AI Model ----
 AI_MODEL_PATH = BASE_DIR.parent / 'ai' / 'model.pkl'
