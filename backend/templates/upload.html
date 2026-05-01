@@ -1,0 +1,89 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Upload cloud migration CSV logs for AI analysis." />
+  <title>Upload Logs – CloudSecure AI</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<main class="main-content">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu-toggle" id="menu-toggle"></button>
+      <div class="topbar-left">
+        <h1>Upload Logs</h1>
+        <p>Upload cloud migration CSV logs for AI analysis</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-indicator"><div class="status-dot"></div> AI Engine Active</div>
+    </div>
+  </header>
+  <div class="page-content">
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:24px">
+      <div>
+        <!-- Upload Card -->
+        <div class="card fade-in-up">
+          <div class="card-header">
+            <div class="card-title"><span class="icon-sm" id="ic-upload-title"></span> Upload CSV File</div>
+            <span class="card-badge badge-blue">CSV Only</span>
+          </div>
+          <div class="upload-zone" id="upload-zone">
+            <div class="upload-icon" id="upload-icon-cloud"></div>
+            <div class="upload-title">Drop your CSV file here</div>
+            <div class="upload-sub">or click to browse — CSV format only, max 50MB</div>
+            <button class="btn btn-primary">Browse File</button>
+          </div>
+          <input type="file" id="file-input" accept=".csv" style="display:none" />
+          <div id="file-info"></div>
+          <div id="upload-progress" style="display:none;margin-top:16px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:6px">
+              <span>Uploading...</span><span id="progress-pct">0%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0"></div></div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:10px">
+            <button class="btn btn-primary" id="upload-btn" disabled style="opacity:.5"><span id="ic-upload-btn"></span> Upload Logs</button>
+            <button class="btn btn-secondary" onclick="location.reload()"><span id="ic-reset-btn"></span> Reset</button>
+          </div>
+          <div id="upload-result"></div>
+        </div>
+      </div>
+      <div>
+        <!-- Format Guide -->
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-file-info"></span> CSV Format</div></div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">Your CSV must contain these columns:</p>
+          <div style="font-family:'Fira Code',monospace;font-size:12px;background:var(--bg-input);padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);color:var(--accent-blue);line-height:2">
+            user_id<br>file_size<br>location<br>timestamp<br>action
+          </div>
+          <div style="margin-top:14px;padding:10px 14px;background:var(--accent-orange-light);border:1px solid rgba(245,158,11,.15);border-radius:var(--radius-sm);font-size:12px;color:var(--accent-orange)">
+            Missing columns will use default values. Extra columns are ignored.
+          </div>
+        </div>
+        <!-- Quick Generate -->
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-bolt-gen"></span> Quick Generate</div></div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">No CSV? Generate 1000 sample logs with embedded anomalies using the AI module:</p>
+          <div style="font-family:monospace;font-size:12px;background:var(--bg-input);padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);color:var(--text-secondary);line-height:1.8">
+            cd ai/<br>python generate_logs.py<br>python train_model.py
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:10px">Then upload <code style="background:var(--accent-blue-light);padding:2px 6px;border-radius:4px;color:var(--accent-blue);font-size:11px">ai/logs.csv</code></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="{% static 'js/icons.js' %}"></script>
+<script src="{% static 'js/api.js' %}"></script>
+<script src="{% static 'js/auth.js' %}"></script>
+<script src="{% static 'js/upload.js' %}"></script>
+</body>
+</html>

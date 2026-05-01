@@ -1,0 +1,135 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Cloud Security Monitoring Dashboard — Real-time analytics and anomaly detection." />
+  <title>Dashboard – CloudSecure AI</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<main class="main-content">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu-toggle" id="menu-toggle"></button>
+      <div class="topbar-left">
+        <h1>Security Dashboard</h1>
+        <p>Real-time cloud migration monitoring</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-indicator"><div class="status-dot"></div> System Online</div>
+    </div>
+  </header>
+  <div class="page-content">
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card blue fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Total Logs</div>
+          <div class="stat-icon-wrap" id="si-total"></div>
+        </div>
+        <div class="stat-value" id="total-logs">0</div>
+        <div class="stat-change">All uploaded records</div>
+      </div>
+      <div class="stat-card red fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Suspicious Logs</div>
+          <div class="stat-icon-wrap" id="si-suspicious"></div>
+        </div>
+        <div class="stat-value" id="suspicious-logs">0</div>
+        <div class="stat-change"><span id="susp-pct">0%</span> of total</div>
+      </div>
+      <div class="stat-card green fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Normal Logs</div>
+          <div class="stat-icon-wrap" id="si-normal"></div>
+        </div>
+        <div class="stat-value" id="normal-logs">0</div>
+        <div class="stat-change"><span id="norm-pct">0%</span> of total</div>
+      </div>
+      <div class="stat-card purple fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Last Activity</div>
+          <div class="stat-icon-wrap" id="si-clock"></div>
+        </div>
+        <div class="stat-value" id="last-activity" style="font-size:16px">—</div>
+        <div class="stat-change">Most recent log timestamp</div>
+      </div>
+    </div>
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="card chart-card fade-in-up">
+        <div class="card-header">
+          <div class="card-title"><span class="icon-sm" id="ic-pie"></span> Log Distribution</div>
+          <div class="card-badge badge-blue" id="chart-pie-total">0 total</div>
+        </div>
+        <div class="chart-container chart-container-pie">
+          <canvas id="pieChart"></canvas>
+        </div>
+        <div class="chart-legend" id="pie-legend"></div>
+      </div>
+      <div class="card chart-card fade-in-up">
+        <div class="card-header">
+          <div class="card-title"><span class="icon-sm" id="ic-line"></span> Logs Over Time</div>
+          <div class="card-badge badge-purple" id="chart-line-range">—</div>
+        </div>
+        <div class="chart-container chart-container-line">
+          <canvas id="lineChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <!-- Main Grid -->
+    <div class="dashboard-grid">
+      <div class="card fade-in-up">
+        <div class="card-header">
+          <div class="card-title"><span class="icon-sm" id="ic-alerts"></span> Recent Alerts</div>
+          <a href="/results/?filter=suspicious" class="card-badge badge-red">View All</a>
+        </div>
+        <div id="alerts-list"><div class="empty-state"><div class="spinner"></div><p style="margin-top:10px">Loading alerts...</p></div></div>
+      </div>
+      <div class="card fade-in-up">
+        <div class="card-header">
+          <div class="card-title"><span class="icon-sm" id="ic-bolt"></span> Quick Actions</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <a href="/upload/" class="btn btn-primary" style="justify-content:center"><span id="ic-qa-upload"></span> Upload Log File (CSV)</a>
+          <button class="btn btn-secondary" id="btn-run-detection" style="justify-content:center"><span id="ic-qa-cpu"></span> Run AI Detection</button>
+          <a href="/results/" class="btn btn-secondary" style="justify-content:center"><span id="ic-qa-table"></span> View All Results</a>
+          <a href="/blockchain/" class="btn btn-secondary" style="justify-content:center"><span id="ic-qa-chain"></span> Blockchain Audit</a>
+          <button class="btn btn-secondary" id="btn-export-data" style="justify-content:center"><span id="ic-qa-export"></span> Export Data (CSV)</button>
+        </div>
+      </div>
+    </div>
+    <!-- Recent Activity -->
+    <div class="card fade-in-up">
+      <div class="card-header">
+        <div class="card-title"><span class="icon-sm" id="ic-recent"></span> Recent Activity</div>
+        <a href="/results/" class="card-badge badge-blue">See All</a>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr>
+            <th>User</th><th>Action</th><th>Location</th><th>File Size</th><th>Timestamp</th><th>Status</th>
+          </tr></thead>
+          <tbody id="activity-tbody">
+            <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-muted)">Loading recent activity...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="{% static 'js/icons.js' %}"></script>
+<script src="{% static 'js/api.js' %}"></script>
+<script src="{% static 'js/auth.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+<script src="{% static 'js/charts.js' %}"></script>
+</body>
+</html>

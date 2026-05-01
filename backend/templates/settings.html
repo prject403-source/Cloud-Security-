@@ -1,0 +1,130 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Cloud Security Monitor settings — manage preferences and profile." />
+  <title>Settings – CloudSecure AI</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<main class="main-content">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu-toggle" id="menu-toggle"></button>
+      <div class="topbar-left"><h1>Settings</h1><p>Manage your preferences and profile</p></div>
+    </div>
+    <div class="topbar-right">
+      <div class="status-indicator"><div class="status-dot"></div> System Online</div>
+    </div>
+  </header>
+  <div class="page-content">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+      <!-- Profile -->
+      <div class="card fade-in-up">
+        <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-user-profile"></span> User Profile</div></div>
+        <div class="profile-card">
+          <div class="profile-avatar" id="profile-avatar">A</div>
+          <div class="profile-info">
+            <h3 id="profile-name">Admin</h3>
+            <p>admin@cloudsecure.ai</p>
+            <div class="profile-role"><span class="icon-sm" id="ic-shield-role"></span> Security Analyst</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+          <div class="form-group">
+            <label class="form-label" for="settings-display-name">Display Name</label>
+            <input type="text" id="settings-display-name" class="form-input" placeholder="Admin" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="settings-email">Email</label>
+            <input type="email" id="settings-email" class="form-input" placeholder="admin@cloudsecure.ai" />
+          </div>
+          <button class="btn btn-primary" id="btn-save-profile"><span id="ic-save-btn"></span> Save Changes</button>
+        </div>
+      </div>
+      <!-- Preferences -->
+      <div>
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-sparkles"></span> Appearance</div></div>
+          <div>
+            <div class="settings-item">
+              <div class="settings-item-left">
+                <div class="settings-item-icon blue" id="si-theme"></div>
+                <div class="settings-item-info"><h4>Dark Mode</h4><p>Toggle dark/light theme</p></div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" id="toggle-dark-mode" /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="settings-item">
+              <div class="settings-item-left">
+                <div class="settings-item-icon purple" id="si-anim"></div>
+                <div class="settings-item-info"><h4>Animations</h4><p>Enable UI animations</p></div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" id="toggle-animations" checked /><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+        </div>
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-bell-notif"></span> Notifications</div></div>
+          <div>
+            <div class="settings-item">
+              <div class="settings-item-left">
+                <div class="settings-item-icon red" id="si-alert-notif"></div>
+                <div class="settings-item-info"><h4>Alert Notifications</h4><p>Get notified on suspicious activity</p></div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" id="toggle-alerts" checked /><span class="toggle-slider"></span></label>
+            </div>
+            <div class="settings-item">
+              <div class="settings-item-left">
+                <div class="settings-item-icon green" id="si-refresh-notif"></div>
+                <div class="settings-item-info"><h4>Auto-Refresh Dashboard</h4><p>Refresh stats every 30 seconds</p></div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" id="toggle-auto-refresh" checked /><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+        </div>
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-gear-sys"></span> System</div></div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-size:13px;font-weight:600">API Endpoint</div>
+                <div style="font-size:12px;color:var(--text-muted);font-family:monospace;margin-top:2px">/api/</div>
+              </div>
+              <span class="status-badge normal"><span class="status-dot-sm"></span>Connected</span>
+            </div>
+            <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-size:13px;font-weight:600">Version</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px">CloudSecure AI v1.0.0</div>
+              </div>
+              <span class="card-badge badge-blue">Latest</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Danger Zone -->
+    <div class="card fade-in-up" style="border-color:rgba(239,68,68,.2)">
+      <div class="card-header"><div class="card-title" style="color:var(--accent-red)"><span class="icon-sm" id="ic-alert-danger"></span> Danger Zone</div></div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-size:13px;font-weight:600">Logout</div>
+          <div style="font-size:12px;color:var(--text-muted)">Sign out and clear session data.</div>
+        </div>
+        <button class="btn btn-danger" id="btn-logout-settings">Logout</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="{% static 'js/icons.js' %}"></script>
+<script src="{% static 'js/api.js' %}"></script>
+<script src="{% static 'js/auth.js' %}"></script>
+<script src="{% static 'js/settings.js' %}"></script>
+</body>
+</html>

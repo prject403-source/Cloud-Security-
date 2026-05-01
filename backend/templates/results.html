@@ -1,0 +1,71 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Detection results — view all analyzed logs with anomaly status." />
+  <title>Detection Results – CloudSecure AI</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<main class="main-content">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu-toggle" id="menu-toggle"></button>
+      <div class="topbar-left">
+        <h1>Detection Results</h1>
+        <p>AI-analyzed cloud migration logs</p>
+      </div>
+    </div>
+    <div class="topbar-right" id="results-summary"></div>
+  </header>
+  <div class="page-content">
+    <!-- Controls -->
+    <div class="card fade-in-up" style="margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div style="display:flex;gap:8px">
+          <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">All</button>
+          <button class="filter-btn" id="filter-suspicious" onclick="setFilter('suspicious')">Suspicious</button>
+          <button class="filter-btn" id="filter-normal" onclick="setFilter('normal')">Normal</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <input type="text" id="search-input" class="form-input" placeholder="Search user, action, location..." style="width:240px;padding:8px 12px;font-size:13px" />
+          <button class="btn btn-secondary" onclick="exportCSV()"><span id="ic-download"></span> Export CSV</button>
+          <button class="btn btn-primary" id="btn-run-detection"><span id="ic-cpu-detect"></span> Run Detection</button>
+        </div>
+      </div>
+    </div>
+    <!-- Results Count -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <span style="font-size:13px;color:var(--text-muted);font-weight:500" id="results-count">Loading...</span>
+    </div>
+    <!-- Table -->
+    <div class="card fade-in-up" style="padding:0;overflow:hidden">
+      <div id="results-loading" style="display:none;text-align:center;padding:40px;color:var(--text-muted)">
+        <div class="spinner" style="margin:0 auto 12px;width:28px;height:28px"></div>Fetching results...
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr>
+            <th>#</th><th>User</th><th>Action</th><th>Location</th><th>File Size</th><th>Timestamp</th><th>Status</th><th>Hash</th>
+          </tr></thead>
+          <tbody id="results-tbody">
+            <tr><td colspan="8" style="text-align:center;padding:30px;color:var(--text-muted)">Loading results...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="pagination" style="padding:14px 20px;border-top:1px solid var(--border)"></div>
+    </div>
+  </div>
+</main>
+<script src="{% static 'js/icons.js' %}"></script>
+<script src="{% static 'js/api.js' %}"></script>
+<script src="{% static 'js/auth.js' %}"></script>
+<script src="{% static 'js/results.js' %}"></script>
+</body>
+</html>

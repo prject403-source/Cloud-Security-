@@ -1,0 +1,41 @@
+/* =============================================
+   Dashboard — Stat Cards & Grid (LIGHT)
+   ============================================= */
+
+.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-bottom:24px; }
+
+.stat-card {
+  background:var(--bg-card); border:1px solid var(--border);
+  border-radius:var(--radius-lg); padding:20px;
+  transition:all .25s var(--ease); position:relative; overflow:hidden;
+  box-shadow:var(--shadow-xs);
+}
+.stat-card::before { content:'';position:absolute;top:0;left:0;right:0;height:3px; }
+.stat-card.blue::before { background:var(--accent-blue); }
+.stat-card.red::before { background:var(--accent-red); }
+.stat-card.green::before { background:var(--accent-green); }
+.stat-card.purple::before { background:var(--accent-purple); }
+.stat-card.cyan::before { background:var(--accent-cyan); }
+
+.stat-card:hover { box-shadow:var(--shadow-md); transform:translateY(-2px); }
+
+.stat-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; }
+.stat-label { font-size:11px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+.stat-icon-wrap {
+  width:36px;height:36px;border-radius:var(--radius);
+  display:flex;align-items:center;justify-content:center;
+}
+.stat-icon-wrap svg { width:18px;height:18px; }
+.stat-card.blue .stat-icon-wrap { background:var(--accent-blue-light);color:var(--accent-blue); }
+.stat-card.red .stat-icon-wrap { background:var(--accent-red-light);color:var(--accent-red); }
+.stat-card.green .stat-icon-wrap { background:var(--accent-green-light);color:var(--accent-green); }
+.stat-card.purple .stat-icon-wrap { background:var(--accent-purple-light);color:var(--accent-purple); }
+.stat-card.cyan .stat-icon-wrap { background:var(--accent-cyan-light);color:var(--accent-cyan); }
+
+.stat-value { font-size:30px; font-weight:800; line-height:1; margin-bottom:6px; color:var(--text-primary); letter-spacing:-.03em; }
+.stat-change { font-size:12px; color:var(--text-muted); }
+
+.dashboard-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+@media(max-width:1024px) { .dashboard-grid{grid-template-columns:1fr;} }
+@media(max-width:768px) { .stats-grid{grid-template-columns:1fr 1fr;} }
+@media(max-width:480px) { .stats-grid{grid-template-columns:1fr;} }

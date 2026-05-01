@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Blockchain audit trail — immutable tamper-proof hash records." />
+  <title>Blockchain Audit – CloudSecure AI</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+<main class="main-content">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu-toggle" id="menu-toggle"></button>
+      <div class="topbar-left">
+        <h1>Blockchain Audit Trail</h1>
+        <p>Immutable tamper-proof hash records</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="bc-status"></div>
+      <button class="btn btn-secondary" onclick="loadBlockchainLogs()"><span id="ic-refresh-bc"></span> Refresh</button>
+    </div>
+  </header>
+  <div class="page-content">
+    <!-- Stats -->
+    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat-card cyan fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Total Hashes</div>
+          <div class="stat-icon-wrap" id="si-bc-total"></div>
+        </div>
+        <div class="stat-value" id="bc-total">—</div>
+        <div class="stat-change">Stored on blockchain</div>
+      </div>
+      <div class="stat-card blue fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Contract Address</div>
+          <div class="stat-icon-wrap" id="si-bc-contract"></div>
+        </div>
+        <div class="stat-value" id="bc-contract" style="font-size:14px;font-family:monospace">—</div>
+        <div class="stat-change">Smart contract</div>
+      </div>
+      <div class="stat-card purple fade-in-up">
+        <div class="stat-header">
+          <div class="stat-label">Network</div>
+          <div class="stat-icon-wrap" id="si-bc-network"></div>
+        </div>
+        <div class="stat-value" id="bc-network" style="font-size:16px">—</div>
+        <div class="stat-change">Blockchain network</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:24px">
+      <!-- Hash List -->
+      <div class="card fade-in-up">
+        <div class="card-header">
+          <div class="card-title"><span class="icon-sm" id="ic-chain-list"></span> Stored Hashes</div>
+          <span class="card-badge badge-blue" id="bc-count">0</span>
+        </div>
+        <div id="bc-loading" style="display:none;text-align:center;padding:40px;color:var(--text-muted)">
+          <div class="spinner" style="margin:0 auto 12px;width:28px;height:28px"></div>Fetching blockchain records...
+        </div>
+        <div id="blockchain-list">
+          <div style="text-align:center;padding:30px;color:var(--text-muted)"><div class="spinner" style="margin:0 auto 10px;width:24px;height:24px"></div>Loading...</div>
+        </div>
+      </div>
+      <!-- Verify + Info -->
+      <div>
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-search-verify"></span> Verify Hash</div></div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">Paste a SHA-256 hash to verify it exists in the blockchain audit trail.</p>
+          <textarea id="verify-input" class="form-input" rows="3" placeholder="Enter SHA-256 hash to verify..." style="resize:vertical;font-family:monospace;font-size:12px"></textarea>
+          <button class="btn btn-primary" style="margin-top:12px;width:100%;justify-content:center" onclick="verifyHash()">Verify on Blockchain</button>
+          <div id="verify-result"></div>
+        </div>
+        <div class="card fade-in-up">
+          <div class="card-header"><div class="card-title"><span class="icon-sm" id="ic-info"></span> How It Works</div></div>
+          <div style="font-size:13px;color:var(--text-secondary);line-height:2.2">
+            <div><strong>1.</strong> AI detects suspicious logs</div>
+            <div><strong>2.</strong> SHA-256 hash generated per log</div>
+            <div><strong>3.</strong> Hash stored via smart contract</div>
+            <div><strong>4.</strong> Ganache local blockchain records it</div>
+            <div><strong>5.</strong> Fallback: stored in SQLite DB</div>
+          </div>
+          <div style="margin-top:16px;padding:12px;background:var(--accent-blue-light);border:1px solid rgba(37,99,235,.12);border-radius:var(--radius-sm);font-size:12px;color:var(--accent-blue)">
+            Hashes are immutable once stored. Any data tampering will produce a different hash.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="js/icons.js"></script>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/blockchain.js"></script>
+</body>
+</html>
